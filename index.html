@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>طوفان جزیره</title>
+<style>
+:root{font-family:Tahoma,Vazirmatn,sans-serif;color:#fff}*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#081426}#wrap{position:relative;width:100%;height:100%}canvas{display:block;width:100%;height:100%;touch-action:none}#hud{position:absolute;inset:12px;pointer-events:none}#top{display:flex;justify-content:space-between;font-weight:700;text-shadow:0 2px 4px #000}.chip{background:#09101ecc;border:1px solid #ffffff33;border-radius:999px;padding:7px 12px}#start,#end{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;background:#09101ee8;border:2px solid #ffb628;border-radius:18px;padding:22px;width:min(420px,calc(100% - 32px));pointer-events:auto}button{font:700 16px Tahoma,Vazirmatn,sans-serif;border:0;border-radius:10px;background:#ffb628;color:#241600;padding:10px 20px;cursor:pointer}#sticks{position:absolute;left:18px;bottom:18px;width:120px;height:120px;border:2px solid #ffffff55;border-radius:50%;background:#ffffff18;pointer-events:auto}#stick{position:absolute;width:52px;height:52px;left:34px;top:34px;border-radius:50%;background:#ffffffaa}#fire{position:absolute;right:22px;bottom:34px;width:84px;height:84px;border-radius:50%;background:#e74f3ccc;border:2px solid #fff;pointer-events:auto}#end{display:none}</style>
+</head>
+<body><div id="wrap"><canvas id="game"></canvas><div id="hud"><div id="top"><span class="chip" id="score">امتیاز: ۰</span><span class="chip" id="hp">جان: ۱۰۰</span></div><div id="sticks"><i id="stick"></i></div><button id="fire">شلیک</button></div><div id="start"><h1>طوفان جزیره</h1><p>به حریف‌ها شلیک کن، سکه‌ها را جمع کن و زنده بمان.</p><button id="play">شروع بازی</button></div><div id="end"><h2 id="result">پایان بازی</h2><p id="final"></p><button id="again">دوباره</button></div></div>
+<script>
+const c=document.getElementById('game'),x=c.getContext('2d'),wrap=document.getElementById('wrap');let w,h,playing=false,last=0,keys={},touchMove={x:0,y:0},firing=false;
+const player={x:0,y:0,r:18,hp:100,angle:0,cool:0,score:0},bullets=[],enemies=[],coins=[];
+function resize(){const d=devicePixelRatio||1,w0=wrap.clientWidth,h0=wrap.clientHeight;c.width=w0*d;c.height=h0*d;c.style.width=w0+'px';c.style.height=h0+'px';x.setTransform(d,0,0,d,0,0);w=w0;h=h0}addEventListener('resize',resize);resize();
+function reset(){player.x=w/2;player.y=h/2;player.hp=100;player.score=0;bullets.length=0;enemies.length=0;coins.length=0;for(let i=0;i<5;i++)spawnEnemy();for(let i=0;i<8;i++)spawnCoin()}
+function spawnEnemy(){let e={x:Math.random()<.5?20:w-20,y:20+Math.random()*Math.max(20,h-40),r:16,hp:2,angle:0,cool:1+Math.random()*2};enemies.push(e)}
+function spawnCoin(){coins.push({x:30+Math.random()*Math.max(30,w-60),y:30+Math.random()*Math.max(30,h-60),r:9,spin:Math.random()*6})}
+function shoot(){if(!playing||player.cool>0)return;player.cool=.18;bullets.push({x:player.x+Math.cos(player.angle)*22,y:player.y+Math.sin(player.angle)*22,vx:Math.cos(player.angle)*480,vy:Math.sin(player.angle)*480,r:4})}
+function start(){reset();playing=true;document.getElementById('start').style.display='none';document.getElementById('end').style.display='none';last=performance.now();requestAnimationFrame(loop)}
+document.getElementById('play').onclick=start;document.getElementById('again').onclick=start;document.getElementById('fire').onpointerdown=e=>{e.preventEventDefault?.();firing=true;shoot();e.currentTarget.setPointerCapture?.(e.pointerId)};document.getElementById('fire').onpointerup=()=>firing=false;
+addEventListener('keydown',e=>keys[e.key.toLower];=0);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space')shoot()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const stick=document.getElementById('stick'),zone=document.getElementById('sticks');let joy=null;zone.onpointerdown=e=>{joy=e.pointerId;zone.setPointerCapture(e.pointerId);joyMove(e)};zone.onpointermove=e=>{if(e.pointerId===joy)joyMove(e)};zone.onpointerup=()=>{joy=null;touchMove.x=touchMove.y=0;stick.style.transform=''};zone.onpointercancel=()=>zone.onpointerup();
+function joyMove(e){const r=zone.getBoundingClientRect(),x0=e.clientX-(r.left+r.width/2),y0=e.clientY-(r.top+r.height/2),m=Math.hypot(x0,y0)||1,lim=38,t=Math.min(lim,m)/m;touchMove.x=x0/m*t/lim;touchMove.y=y0/m*t/lim;stick.style.transform=`translate(${touchMove.x*lim}px,${touchMove.y*lim}px)`}
+function endGame(){playing=false;document.getElementById('result').textContent='پایان بازی';document.getElementById('final').textContent='امتیاز: '+player.score;document.getElementById('end').style.display='block'}
+function loop(t){const dt=Math.min(.032,(t-last)/1000||0);last=t;if(playing)update(dt);draw();if(playing)requestAnimationFrame(loop)}
+function update(dt){player.cool-=dt;let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchMove.x,dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchMove.y,m=Math.hypot(dx,dy);if(m){dx/=m;dy/=m;player.x=Math.max(20,Math.min(w-20,player.x+dx*210*dt));player.y=Math.max(20,Math.min(h-20,player.y+dy*210*dt))}let nearest=null,nd=Infinity;for(const e of enemies){const d=Math.hypot(player.x-e.x,player.y-e.y);if(d<nd){nd=d;nearest=e}}if(nearest)player.angle=Math.atan2(nearest.y-player.y,nearest.x-player.x);if(firing)shoot();
+for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt}for(let i=bullets.length-1;i>=0;i--)if(bullets[i].x<0||bullets[i].x>w||bullets[i].y<0||bullets[i].y>h)bullets.splice(i,1);
+for(let i=enemies.length-1;i>=0;i--){const e=enemies[i],d=Math.hypot(player.x-e.x,player.y-e.y),a=Math.atan2(player.y-e.y,player.x-e.x);e.angle=a;if(d>e.r+player.r){e.x+=Math.cos(a)*75*dt;e.y+=Math.sin(a)*75*dt}else{player.hp-=18*dt}} 
+for(let i=bullets.length-1;i>=0;i--)for(let j=enemies.length-1;j>=0;j--){const b=bullets[i],e=enemies[j];if(!b||!e)continue;if(Math.hypot(b.x-e.x,b.y-e.y)<b.r+e.r){bullets.splice(i,1);e.hp--;if(e.hp<=0){enemies.splice(j,1);player.score+=10;spawnEnemy()}break}}
+for(let i=coins.length-1;i>=0;i--){coins[i].spin+=dt*3;if(Math.hypot(player.x-coins[i].x,player.y-coins[i].y)<player.r+coins[i].r){coins.splice(i,1);player.score+=5;player.hp=Math.min(100,player.hp+4);spawnCoin()}}
+if(player.hp<=0||enemies.length===0)endGame();document.getElementById('score').textContent='امتیاز: '+player.score;document.getElementById('hp').textContent='جان: '+Math.max(0,Math.ceil(player.hp))}
+function draw(){const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'#1b6d5a');g.addColorStop(1,'#12385a');x.fillStyle=g;x.fillRect(0,0,w,h);x.fillStyle='#b99a5b';for(let i=-40;i<w+40;i+=80)for(let j=-40;j<h+40;j+=80){x.beginPath();x.arc(i+(j%160?20:0),j,18,0,7);x.fill()}x.fillStyle='#ffd42a';for(const q of coins){x.beginPath();x.ellipse(q.x,q.y,Math.abs(Math.cos(q.spin))*q.r,q.r,0,0,7);x.fill()}for(const e of enemies){x.save();x.translate(e.x,e.y);x.rotate(e.angle);x.fillStyle='#b83d46';x.beginPath();x.arc(0,0,e.r,0,7);x.fill();x.fillStyle='#ffb3a8';x.fillRect(4,-6,9,12);x.restore()}x.save();x.translate(player.x,player.y);x.rotate(player.angle);x.fillStyle='#3ac0a0';x.beginPath();x.arc(0,0,player.r,0,7);x.fill();x.fillStyle='#e9e4c9';x.fillRect(8,-5,26,10);x.restore();x.fillStyle='#fff06a';for(const b of bullets){x.beginPath();x.arc(b.x,b.y,b.r,0,7);x.fill()}}
+resize();draw();
+</script>
+</body>
+</html>
